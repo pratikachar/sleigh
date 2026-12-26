@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Sleigh Dash: Gift Drop</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-night: #0b1630;
+      --gold: #ffd466;
+      --gold-deep: #d99726;
+      --crimson: #d9383a;
+      --crimson-dark: #9e1f24;
+      --frost: #eaf6ff;
+      --spruce: #1e6b45;
+      --plate-bg: rgba(11, 22, 48, 0.84);
+      --plate-border: rgba(255, 212, 102, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-night);
+      font-family: 'VarelaRound', system-ui, -apple-system, sans-serif;
+      color: var(--frost);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay container */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+
+    /* Top-right mute button */
+    #mute-btn {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 30;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 2px solid var(--plate-border);
+      background: var(--plate-bg);
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      pointer-events: auto;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    #mute-btn:hover {
+      background: rgba(20, 38, 78, 0.94);
+      transform: scale(1.06);
+    }
+    #mute-btn:active {
+      transform: scale(0.94);
+    }
+    #mute-btn svg {
+      width: 24px;
+      height: 24px;
+      fill: currentColor;
+    }
+
+    /* Dedicated Touch Drop Button (shown during gameplay on touch/coarse devices) */
+    #touch-drop-btn {
+      position: fixed;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      right: max(20px, env(safe-area-inset-right));
+      z-index: 25;
+      min-width: 84px;
+      min-height: 84px;
+      border-radius: 50%;
+      border: 3px solid var(--gold);
+      background: radial-gradient(circle at 35% 30%, #f04b4d, var(--crimson-dark));
+      color: #fffaf0;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.6px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 212, 102, 0.35);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      pointer-events: auto;
+      touch-action: none;
+      transition: transform 0.08s ease;
+    }
+    #touch-drop-btn.visible {
+      display: flex;
+    }
+    #touch-drop-btn:active {
+      transform: scale(0.92);
+    }
+    #touch-drop-btn .drop-sub {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 11px;
+      opacity: 0.92;
+      letter-spacing: 0.3px;
+    }
+
+    /* Dedicated On-Screen Reindeer Turbo Boost Button (touch & mouse) */
+    #turbo-btn {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      right: max(20px, env(safe-area-inset-right));
+      z-index: 25;
+      min-width: 122px;
+      min-height: 52px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 2.5px solid rgba(255, 212, 102, 0.55);
+      background: rgba(11, 22, 48, 0.88);
+      color: #cfe6ff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.6px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      cursor: pointer;
+      pointer-events: auto;
+      touch-action: none;
+      overflow: hidden;
+      transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.2s ease;
+    }
+    #turbo-btn.visible {
+      display: flex;
+    }
+    #turbo-btn.touch-mode {
+      right: auto;
+      left: max(20px, env(safe-area-inset-left));
+      bottom: max(22px, env(safe-area-inset-bottom));
+      min-width: 84px;
+      min-height: 84px;
+      padding: 6px;
+      border-radius: 50%;
+    }
+    #turbo-btn .turbo-fill {
+      position: absolute;
+      inset: 0;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(255, 166, 38, 0.42), rgba(255, 212, 102, 0.52));
+      pointer-events: none;
+      transition: width 0.08s linear;
+    }
+    #turbo-btn.ready {
+      border-color: #ffe27a;
+      color: #fffaf0;
+      background: linear-gradient(180deg, #ff9f2e 0%, #c95a0a 100%);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 196, 61, 0.65);
+      animation: turboPulse 1.15s ease-in-out infinite;
+    }
+    #turbo-btn.active {
+      border-color: #9bf6ff;
+      color: #ffffff;
+      background: linear-gradient(180deg, #ffbe3b 0%, #e04f16 100%);
+      box-shadow: 0 0 26px rgba(255, 212, 102, 0.9), 0 0 12px rgba(155, 246, 255, 0.7);
+      animation: none;
+    }
+    #turbo-btn:active {
+      transform: scale(0.93);
+    }
+    #turbo-btn .turbo-label,
+    #turbo-btn .turbo-sub {
+      position: relative;
+      z-index: 1;
+    }
+    #turbo-btn .turbo-sub {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 11px;
+      opacity: 0.92;
+      letter-spacing: 0.3px;
+    }
+    @keyframes turboPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* Modal Panels (Title & Game Over) */
+    .overlay-panel {
+      pointer-events: auto;
+      width: min(460px, 92vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(14, 29, 62, 0.90) 0%, rgba(10, 20, 44, 0.93) 100%);
+      border: 2.5px solid var(--plate-border);
+      border-radius: 22px;
+      padding: 24px 26px 22px;
+      text-align: center;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .overlay-panel.active {
+      display: flex;
+    }
+
+    .title-badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(255, 212, 102, 0.16);
+      border: 1px solid rgba(255, 212, 102, 0.45);
+      color: var(--gold);
+      font-size: 13px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(34px, 6.5vw, 52px);
+      line-height: 1.04;
+      color: #fff8e6;
+      text-shadow: 0 4px 0 #7a1b1f, 0 8px 20px rgba(0, 0, 0, 0.55);
+      letter-spacing: 0.8px;
+    }
+    .game-title span {
+      display: block;
+      font-size: clamp(22px, 4.2vw, 30px);
+      color: var(--gold);
+      text-shadow: 0 3px 0 #6e450a, 0 6px 14px rgba(0, 0, 0, 0.5);
+      margin-top: 2px;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: clamp(14px, 2.2vw, 15.5px);
+      line-height: 1.45;
+      color: #d7e8ff;
+      max-width: 380px;
+    }
+
+    .controls-box {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 14px;
+      color: #e4f1ff;
+      text-align: left;
+    }
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .key-pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: rgba(255, 212, 102, 0.18);
+      border: 1px solid rgba(255, 212, 102, 0.45);
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .best-line {
+      font-size: 14px;
+      color: var(--gold);
+      letter-spacing: 0.4px;
+    }
+
+    .creator-credit {
+      margin-top: 2px;
+      font-family: 'LilitaOne', 'VarelaRound', sans-serif;
+      font-size: 13.5px;
+      letter-spacing: 0.7px;
+      color: #ffe49c;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+      opacity: 0.92;
+    }
+
+    .primary-btn {
+      margin-top: 4px;
+      min-width: 200px;
+      min-height: 52px;
+      padding: 12px 34px;
+      border-radius: 999px;
+      border: 2.5px solid #ffe49c;
+      background: linear-gradient(180deg, #e84548 0%, #b52126 100%);
+      color: #fffdf5;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 24px;
+      letter-spacing: 1px;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 6px 0 #6e1216, 0 10px 24px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .primary-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #6e1216, 0 5px 12px rgba(0, 0, 0, 0.45);
+    }
+    .primary-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .stats-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 2px 0;
+    }
+    .stat-card {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .stat-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #a9c6e8;
+    }
+    .stat-value {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 26px;
+      color: #ffffff;
+    }
+    .stat-value.gold {
+      color: var(--gold);
+    }
+
+    .new-best-banner {
+      display: none;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255, 212, 102, 0.28), rgba(255, 180, 50, 0.42));
+      border: 1px solid var(--gold);
+      color: #fff4cc;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.8px;
+    }
+    .new-best-banner.visible {
+      display: inline-block;
+    }
+
+    /* Compact landscape phones */
+    @media (max-height: 460px) {
+      .overlay-panel {
+        padding: 14px 20px;
+        gap: 8px;
+      }
+      .game-title {
+        font-size: 30px;
+      }
+      .game-title span {
+        font-size: 20px;
+      }
+      .subtitle {
+        font-size: 13px;
+      }
+      .controls-box {
+        padding: 7px 12px;
+        font-size: 13px;
+      }
+      .primary-btn {
+        min-height: 44px;
+        padding: 8px 28px;
+        font-size: 20px;
+      }
+      .stat-value {
+        font-size: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <button id="mute-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound">
+    <svg id="icon-sound-on" viewBox="0 0 24 24">
+      <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
+    </svg>
+    <svg id="icon-sound-off" viewBox="0 0 24 24" style="display:none;">
+      <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z" />
+    </svg>
+  </button>
+
+  <button id="touch-drop-btn" type="button" aria-label="Drop Gift">
+    <span>DROP</span>
+    <span class="drop-sub">GIFT</span>
+  </button>
+
+  <button id="turbo-btn" type="button" aria-label="Reindeer Turbo Boost">
+    <span class="turbo-fill" id="turbo-btn-fill"></span>
+    <span class="turbo-label" id="turbo-btn-label">TURBO</span>
+    <span class="turbo-sub" id="turbo-btn-sub">SHIFT</span>
+  </button>
+
+  <div id="ui-layer">
+    <!-- Title Screen -->
+    <div id="title-panel" class="overlay-panel active">
+      <div class="title-badge">Winter Village Arcade</div>
+      <h1 class="game-title">Sleigh Dash<span>Gift Drop</span></h1>
+      <p class="subtitle">Drop gifts into glowing golden chimneys, dash through winter storms, and build festive combos!</p>
+      <div class="controls-box" id="controls-hint">
+        <div class="control-row">
+          <span>Steer Sleigh</span>
+          <span class="key-pill" id="hint-steer">W / S or ↑ / ↓</span>
+        </div>
+        <div class="control-row">
+          <span>Drop Gift</span>
+          <span class="key-pill" id="hint-drop">SPACE or Click</span>
+        </div>
+        <div class="control-row">
+          <span>Reindeer Turbo</span>
+          <span class="key-pill" id="hint-turbo">SHIFT / R-Click</span>
+        </div>
+      </div>
+      <div class="best-line" id="title-best">Best Score: 0</div>
+      <button id="play-btn" class="primary-btn" type="button" disabled>Play</button>
+      <div class="creator-credit">✦ Created By Pratyay Acharya ✦</div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-panel" class="overlay-panel">
+      <div class="title-badge">Flight Complete</div>
+      <h2 class="game-title" style="font-size: clamp(30px, 5.5vw, 44px);">Sleigh Grounded!</h2>
+      <div id="new-best-banner" class="new-best-banner">★ New High Score! ★</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Final Score</span>
+          <span class="stat-value gold" id="go-score">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Best Score</span>
+          <span class="stat-value" id="go-best">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Gifts Delivered</span>
+          <span class="stat-value" id="go-gifts">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Max Combo</span>
+          <span class="stat-value" id="go-combo">x1</span>
+        </div>
+      </div>
+      <button id="replay-btn" class="primary-btn" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
