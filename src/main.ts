@@ -2,7 +2,25 @@ import Phaser from 'phaser';
 import { GameScene, gameEvents } from './scenes/GameScene';
 import { festiveAudio } from './audio';
 import { initHighScore, getCachedHighScore } from './storage';
+import { setupPwa } from './pwa';
 import type { GameOverStats, GameScreen } from './types';
+
+const LOADER_TIPS = [
+  'Wrapping gifts for the village…',
+  'Hitching up the reindeer…',
+  'Polishing the sleigh runners…',
+  'Lighting the village chimneys…',
+  'Charging the reindeer turbo boost…',
+];
+
+const LOADER_STAGES: Array<{ min: number; label: string }> = [
+  { min: 0, label: 'Loading the winter village…' },
+  { min: 0.08, label: 'Wrapping the gifts…' },
+  { min: 0.3, label: 'Hitching up the reindeer…' },
+  { min: 0.58, label: 'Lighting village chimneys…' },
+  { min: 0.84, label: 'Charging the turbo boost…' },
+  { min: 1, label: 'Ready for takeoff!' },
+];
 
 function enableTileSpriteHardwareRepeat(game: Phaser.Game): void {
   const nodes = (game.renderer as unknown as { renderNodes?: { getNode?: (k: string) => any } })?.renderNodes;
@@ -35,6 +53,80 @@ function enableTileSpriteHardwareRepeat(game: Phaser.Game): void {
 }
 
 async function boot(): Promise<void> {
+  setupPwa();
+
+  // Festive loading overlay shown until fonts, sprites & audio are ready
+  const loaderEl = document.getElementById('loader-screen');
+  const loaderTrack = document.getElementById('loader-track');
+  const loaderLabel = document.getElementById('loader-label');
+  const loaderPercent = document.getElementById('loader-percent');
+  const loaderTip = document.getElementById('loader-tip');
+
+  const BOOT_PROGRESS = 0.08;
+  let assetProgress = 0;
+  let audioReady = false;
+  let sceneReady = false;
+  let loaderFinished = false;
+  let loaderTipIndex = 0;
+  let tipTimer: number | null = null;
+  let tipSwapTimer: number | null = null;
+
+  const computeLoaderProgress = (): number => {
+    if (sceneReady && audioReady && assetProgress >= 1) return 1;
+    const raw = BOOT_PROGRESS + assetProgress * 0.72 + (audioReady ? 0.09 : 0) + (sceneReady ? 0.11 : 0);
+    return Math.min(0.99, raw);
+  };
+
+  const paintLoader = (): void => {
+    const p = computeLoaderProgress();
+    const pct = Math.round(p * 100);
+    loaderEl?.classList.add('has-progress');
+    loaderTrack?.classList.add('has-progress');
+    loaderTrack?.style.setProperty('--load', p.toFixed(4));
+    loaderTrack?.setAttribute('aria-valuenow', String(pct));
+    if (loaderPercent) loaderPercent.textContent = `${pct}%`;
+    if (loaderLabel) {
+      let label = LOADER_STAGES[0].label;
+      for (const stage of LOADER_STAGES) {
+        if (p >= stage.min) label = stage.label;
+      }
+      loaderLabel.textContent = label;
+    }
+    if (p >= 1 && !loaderFinished) {
+      loaderFinished = true;
+      if (tipTimer !== null) window.clearInterval(tipTimer);
+      if (tipSwapTimer !== null) window.clearTimeout(tipSwapTimer);
+      if (loaderTip) {
+        loaderTip.textContent = 'All aboard — merry dashing!';
+        loaderTip.style.opacity = '1';
+      }
+      window.setTimeout(() => {
+        loaderEl?.classList.add('done');
+        loaderEl?.setAttribute('aria-hidden', 'true');
+        window.setTimeout(() => loaderEl?.remove(), 700);
+      }, 420);
+    }
+  };
+
+  if (loaderTip) {
+    tipTimer = window.setInterval(() => {
+      if (loaderFinished) return;
+      loaderTipIndex = (loaderTipIndex + 1) % LOADER_TIPS.length;
+      loaderTip.style.opacity = '0';
+      tipSwapTimer = window.setTimeout(() => {
+        if (loaderFinished) return;
+        loaderTip.textContent = LOADER_TIPS[loaderTipIndex];
+        loaderTip.style.opacity = '1';
+      }, 220);
+    }, 2300);
+  }
+
+  gameEvents.on('load:progress', (value: number) => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return;
+    assetProgress = Math.max(assetProgress, Math.max(0, Math.min(1, value)));
+    paintLoader();
+  });
+
   // Wait for bundled OFL fonts before creating canvas text
   try {
     await document.fonts.ready;
@@ -43,7 +135,15 @@ async function boot(): Promise<void> {
   }
 
   const initialBest = await initHighScore();
-  void festiveAudio.preload();
+  paintLoader();
+
+  const markAudioReady = () => {
+    if (audioReady) return;
+    audioReady = true;
+    paintLoader();
+  };
+  void festiveAudio.preload().then(markAudioReady, markAudioReady);
+  window.setTimeout(markAudioReady, 5000);
 
   // DOM elements
   const titlePanel = document.getElementById('title-panel') as HTMLElement;
@@ -143,12 +243,11 @@ async function boot(): Promise<void> {
     e.preventDefault();
   });
 
-  let sceneReady = false;
-
   gameEvents.on('scene:ready', () => {
     sceneReady = true;
     playBtn.disabled = false;
     titleBest.textContent = `Best Score: ${getCachedHighScore().toLocaleString()}`;
+    paintLoader();
   });
 
   gameEvents.on('screen:change', (screen: GameScreen) => {

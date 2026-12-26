@@ -289,6 +289,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   public preload(): void {
+    const onProgress = (value: number) => gameEvents.emit('load:progress', value);
+    this.load.on(Phaser.Loader.Events.PROGRESS, onProgress);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      this.load.off(Phaser.Loader.Events.PROGRESS, onProgress);
+      gameEvents.emit('load:progress', 1);
+    });
+
     this.load.image('sky_night', 'assets/backgrounds/sky_night.png');
     this.load.image('hills_far', 'assets/backgrounds/hills_far.png');
     this.load.image('hills_near', 'assets/backgrounds/hills_near.png');
